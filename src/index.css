@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  background: #0b0b0f;
+  color: #e5e5ea;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  overflow: hidden;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #17171d;
+}
+::-webkit-scrollbar-thumb {
+  background: #3a3a45;
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4b4b58;
+}
