@@ -1,0 +1,13 @@
+{
+  "name": "la-bonne-aventure",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "install:all": "npm install && npm install --prefix server && npm install --prefix web",
+    "dev": "concurrently -n server,web -c yellow,magenta \"npm run dev --prefix server\" \"npm run dev --prefix web\"",
+    "build": "npm run build --prefix web"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.3"
+  }
+}
