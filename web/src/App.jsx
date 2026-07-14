@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { parsePoints, smoothPathD, viewBoxCover } from "./lignes";
+import { detecterEtTracerLignes } from "./detecterEtTracer";
 
 // ————————————————————————————————————————————
 // LA BONNE AVENTURE — prototype d'expérience de lecture de main
@@ -33,10 +34,11 @@ const ETAPES_ANALYSE = [
 
 // Photo dans son arche, avec les lignes de la main tracées en surbrillance
 // (vraies coordonnées renvoyées par l'API) ou un halo discret en attendant.
-function PhotoAvecLignes({ photo, imgRatio, lignes, archClass, filtre }) {
-  const coeur = parsePoints(lignes?.coeur);
-  const tete = parsePoints(lignes?.tete);
-  const vie = parsePoints(lignes?.vie);
+function PhotoAvecLignes({ photo, imgRatio, lignes, lignesFallback, archClass, filtre }) {
+  const source = lignes || lignesFallback;
+  const coeur = parsePoints(source?.coeur);
+  const tete = parsePoints(source?.tete);
+  const vie = parsePoints(source?.vie);
   const pret = coeur.length >= 2 || tete.length >= 2 || vie.length >= 2;
   const viewBox = viewBoxCover(imgRatio, RATIO_ARCHE);
 
@@ -107,6 +109,7 @@ export default function LaBonneAventure() {
   const [photo, setPhoto] = useState(null); // dataURL affichée
   const [imgRatio, setImgRatio] = useState(RATIO_ARCHE);
   const [lecture, setLecture] = useState(null);
+  const [lignesDetectees, setLignesDetectees] = useState(null);
   const [etape, setEtape] = useState(0);
   const [messageErreur, setMessageErreur] = useState("");
   const inputRef = useRef(null);
@@ -140,7 +143,7 @@ export default function LaBonneAventure() {
           canvas.height = Math.round(img.height * ratio);
           canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
           const dataUrl = canvas.toDataURL("image/jpeg", qualite);
-          resolve({ dataUrl, base64: dataUrl.split(",")[1], width: canvas.width, height: canvas.height });
+          resolve({ dataUrl, base64: dataUrl.split(",")[1], width: canvas.width, height: canvas.height, canvas });
         };
         img.onerror = () =>
           reject(
@@ -157,12 +160,19 @@ export default function LaBonneAventure() {
     try {
       setEtape(0);
       setLecture(null);
+      setLignesDetectees(null);
 
       const img = await preparerImage(file);
       setPhoto(img.dataUrl);
       setImgRatio(img.width / img.height);
       setPhase("analyse");
       const debut = Date.now();
+
+      // Détection des repères de la main + accrochage aux plis réels, en
+      // parallèle de l'appel à l'API : n'affecte ni le rituel ni la lecture.
+      detecterEtTracerLignes(img.canvas)
+        .then((lignes) => lignes && setLignesDetectees(lignes))
+        .catch((err) => console.error("[la-bonne-aventure] détection main indisponible", err));
 
       const response = await fetch("/api/lecture", {
         method: "POST",
@@ -201,6 +211,7 @@ export default function LaBonneAventure() {
     setPhase("accueil");
     setPhoto(null);
     setLecture(null);
+    setLignesDetectees(null);
     setMessageErreur("");
   };
 
@@ -291,7 +302,8 @@ export default function LaBonneAventure() {
               <PhotoAvecLignes
                 photo={photo}
                 imgRatio={imgRatio}
-                lignes={lecture?.lignes}
+                lignes={lignesDetectees}
+                lignesFallback={lecture?.lignes}
                 archClass="w-64 h-80"
                 filtre="saturate(0.85) brightness(0.95)"
               />
@@ -316,7 +328,8 @@ export default function LaBonneAventure() {
               <PhotoAvecLignes
                 photo={photo}
                 imgRatio={imgRatio}
-                lignes={lecture?.lignes}
+                lignes={lignesDetectees}
+                lignesFallback={lecture?.lignes}
                 archClass="w-48 h-60"
                 filtre="saturate(0.85)"
               />
