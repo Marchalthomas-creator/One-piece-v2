@@ -17,6 +17,12 @@ const PALETTE = {
 
 const RATIO_ARCHE = 0.8; // toutes les arches (w-64/h-80, w-48/h-60) sont au ratio 4:5
 
+const COULEUR_LIGNE = {
+  coeur: PALETTE.or,
+  tete: PALETTE.ivoire,
+  vie: PALETTE.brumeClaire,
+};
+
 const ETAPES_ANALYSE = [
   "Observation de la paume…",
   "Lecture de la ligne de cœur…",
@@ -46,34 +52,34 @@ function PhotoAvecLignes({ photo, imgRatio, lignes, archClass, filtre }) {
             {coeur.length >= 2 && (
               <path
                 d={smoothPathD(coeur)}
-                stroke={PALETTE.or}
-                strokeWidth="2.5"
+                stroke={COULEUR_LIGNE.coeur}
+                strokeWidth="3"
                 fill="none"
                 vectorEffect="non-scaling-stroke"
                 className="ligne-or"
-                style={{ filter: `drop-shadow(0 0 4px ${PALETTE.or})` }}
+                style={{ filter: `drop-shadow(0 0 5px ${COULEUR_LIGNE.coeur})` }}
               />
             )}
             {tete.length >= 2 && (
               <path
                 d={smoothPathD(tete)}
-                stroke={PALETTE.ivoire}
-                strokeWidth="2.5"
+                stroke={COULEUR_LIGNE.tete}
+                strokeWidth="3"
                 fill="none"
                 vectorEffect="non-scaling-stroke"
                 className="ligne-or"
-                style={{ animationDelay: "0.5s", filter: `drop-shadow(0 0 4px ${PALETTE.ivoire})` }}
+                style={{ animationDelay: "0.5s", filter: `drop-shadow(0 0 5px ${COULEUR_LIGNE.tete})` }}
               />
             )}
             {vie.length >= 2 && (
               <path
                 d={smoothPathD(vie)}
-                stroke={PALETTE.or}
-                strokeWidth="2.5"
+                stroke={COULEUR_LIGNE.vie}
+                strokeWidth="3"
                 fill="none"
                 vectorEffect="non-scaling-stroke"
                 className="ligne-or"
-                style={{ animationDelay: "1s", filter: `drop-shadow(0 0 4px ${PALETTE.or})` }}
+                style={{ animationDelay: "1s", filter: `drop-shadow(0 0 5px ${COULEUR_LIGNE.vie})` }}
               />
             )}
           </>
@@ -306,7 +312,7 @@ export default function LaBonneAventure() {
               </h2>
             </div>
 
-            <div className="flex justify-center mb-10">
+            <div className="flex justify-center mb-4">
               <PhotoAvecLignes
                 photo={photo}
                 imgRatio={imgRatio}
@@ -314,6 +320,19 @@ export default function LaBonneAventure() {
                 archClass="w-48 h-60"
                 filtre="saturate(0.85)"
               />
+            </div>
+
+            <div className="flex justify-center gap-5 mb-10">
+              {[
+                ["Cœur", COULEUR_LIGNE.coeur],
+                ["Tête", COULEUR_LIGNE.tete],
+                ["Vie", COULEUR_LIGNE.vie],
+              ].map(([titre, couleur]) => (
+                <span key={titre} className="corps text-xs flex items-center gap-1.5" style={{ color: PALETTE.brumeClaire }}>
+                  <span className="inline-block rounded-full" style={{ width: 8, height: 8, background: couleur, boxShadow: `0 0 4px ${couleur}` }} />
+                  {titre}
+                </span>
+              ))}
             </div>
 
             <div className="mb-10">
@@ -324,14 +343,19 @@ export default function LaBonneAventure() {
             </div>
 
             {[
-              ["Cœur", lecture.coeur],
-              ["Tête", lecture.tete],
-              ["Vie", lecture.vie],
-              ["Destin", lecture.destin],
-            ].map(([titre, texte]) => (
+              ["Cœur", lecture.coeur, COULEUR_LIGNE.coeur],
+              ["Tête", lecture.tete, COULEUR_LIGNE.tete],
+              ["Vie", lecture.vie, COULEUR_LIGNE.vie],
+              ["Destin", lecture.destin, null],
+            ].map(([titre, texte, couleur]) => (
               <div key={titre} className="mb-8">
                 <div className="filet mb-4" />
-                <p className="etiquette mb-3">{titre}</p>
+                <p className="etiquette mb-3 flex items-center gap-2">
+                  {couleur && (
+                    <span className="inline-block rounded-full" style={{ width: 7, height: 7, background: couleur, boxShadow: `0 0 4px ${couleur}` }} />
+                  )}
+                  {titre}
+                </p>
                 <p className="corps text-base leading-relaxed">{texte}</p>
               </div>
             ))}
