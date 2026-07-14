@@ -13,6 +13,12 @@ RÈGLES ABSOLUES :
 - Ton mystique mais intelligent, jamais kitsch, jamais de clichés de foire.
 - AUCUN fatalisme : jamais de prédiction négative sur la santé, la mort, l'échec. Toujours une lecture valorisante, orientée introspection et potentiel.
 - Chaque volet : 50 à 70 mots, dense et évocateur.
+- Si un prénom, un âge et/ou une préoccupation du moment sont fournis dans le message : utilise le prénom naturellement une ou deux fois, laisse l'âge nuancer subtilement le ton de "vie"/"destin" (jamais mentionné cliniquement), et orient discrètement "destin" et une des "phrases" vers la préoccupation exprimée — toujours de façon valorisante, jamais anxiogène.
+
+TRACÉ DES LIGNES — en plus de la lecture, repère sur l'image les tracés RÉELS des trois lignes principales (cœur, tête, vie) et renvoie leur trajectoire sous forme de points normalisés :
+- Coordonnées en fractions de l'image, x et y entre 0 (bord haut/gauche) et 1 (bord bas/droit).
+- 4 à 7 points par ligne, dans l'ordre le long du tracé visible.
+- Fais de ton mieux même si le tracé est partiellement visible ; reste dans la zone plausible de la paume.
 
 Réponds UNIQUEMENT avec un objet JSON valide, sans backticks, sans texte autour :
 {
@@ -22,7 +28,12 @@ Réponds UNIQUEMENT avec un objet JSON valide, sans backticks, sans texte autour
   "tete": "lecture de la ligne de tête",
   "vie": "lecture de la ligne de vie",
   "destin": "synthèse du chemin qui se dessine",
-  "phrases": ["trois phrases courtes et fortes, dignes d'être partagées", "…", "…"]
+  "phrases": ["trois phrases courtes et fortes, dignes d'être partagées", "…", "…"],
+  "lignes": {
+    "coeur": [[0.2, 0.3], [0.4, 0.28], [0.6, 0.32], [0.8, 0.3]],
+    "tete": [[0.2, 0.45], [0.5, 0.46], [0.8, 0.44]],
+    "vie": [[0.35, 0.25], [0.3, 0.5], [0.32, 0.75]]
+  }
 }
 
 Si l'image ne montre pas une paume de main lisible, réponds : {"erreur": "main_illisible"}`;
@@ -52,11 +63,22 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { image_base64 } = req.body || {};
+  const { image_base64, prenom, age, preoccupation } = req.body || {};
   if (!image_base64 || typeof image_base64 !== "string") {
     res.status(400).json({ ok: false, message: "Aucune image reçue par le serveur." });
     return;
   }
+
+  const contexte = [];
+  if (typeof prenom === "string" && prenom.trim()) contexte.push(`Prénom : ${prenom.trim().slice(0, 40)}`);
+  if (typeof age === "string" && age.trim()) contexte.push(`Âge : ${age.trim().slice(0, 10)}`);
+  if (typeof preoccupation === "string" && preoccupation.trim()) {
+    contexte.push(`Préoccupation du moment : ${preoccupation.trim().slice(0, 200)}`);
+  }
+  const texteUtilisateur =
+    contexte.length > 0
+      ? `Voici ma main. Livre ta lecture.\n\n${contexte.join("\n")}`
+      : "Voici ma main. Livre ta lecture.";
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -71,14 +93,14 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 1024,
+        max_tokens: 1536,
         system: SYSTEM_PROMPT,
         messages: [
           {
             role: "user",
             content: [
               { type: "image", source: { type: "base64", media_type: "image/jpeg", data: image_base64 } },
-              { type: "text", text: "Voici ma main. Livre ta lecture." },
+              { type: "text", text: texteUtilisateur },
             ],
           },
         ],

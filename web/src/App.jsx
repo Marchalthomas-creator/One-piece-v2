@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { parsePoints, smoothPathD, viewBoxCover } from "./lignes";
 
 // ————————————————————————————————————————————
 // LA BONNE AVENTURE — prototype d'expérience de lecture de main
@@ -11,7 +12,10 @@ const PALETTE = {
   ivoire: "#EDE6D6",
   or: "#C6A15B",
   brume: "#8B7BA8",
+  brumeClaire: "#B7A9D1",
 };
+
+const RATIO_ARCHE = 0.8; // toutes les arches (w-64/h-80, w-48/h-60) sont au ratio 4:5
 
 const ETAPES_ANALYSE = [
   "Observation de la paume…",
@@ -21,13 +25,90 @@ const ETAPES_ANALYSE = [
   "Interprétation du destin…",
 ];
 
+// Photo dans son arche, avec les lignes de la main tracées en surbrillance
+// (vraies coordonnées renvoyées par l'API) ou un halo discret en attendant.
+function PhotoAvecLignes({ photo, imgRatio, lignes, archClass, filtre }) {
+  const coeur = parsePoints(lignes?.coeur);
+  const tete = parsePoints(lignes?.tete);
+  const vie = parsePoints(lignes?.vie);
+  const pret = coeur.length >= 2 || tete.length >= 2 || vie.length >= 2;
+  const viewBox = viewBoxCover(imgRatio, RATIO_ARCHE);
+
+  return (
+    <div
+      className={`arche ${archClass} overflow-hidden relative`}
+      style={{ border: `1px solid ${PALETTE.or}`, background: PALETTE.encre }}
+    >
+      <img src={photo} alt="Votre main" className="w-full h-full object-cover" style={{ filter: filtre }} />
+      <svg className="absolute inset-0 w-full h-full" viewBox={viewBox} preserveAspectRatio="none" aria-hidden="true">
+        {pret ? (
+          <>
+            {coeur.length >= 2 && (
+              <path
+                d={smoothPathD(coeur)}
+                stroke={PALETTE.or}
+                strokeWidth="2.5"
+                fill="none"
+                vectorEffect="non-scaling-stroke"
+                className="ligne-or"
+                style={{ filter: `drop-shadow(0 0 4px ${PALETTE.or})` }}
+              />
+            )}
+            {tete.length >= 2 && (
+              <path
+                d={smoothPathD(tete)}
+                stroke={PALETTE.ivoire}
+                strokeWidth="2.5"
+                fill="none"
+                vectorEffect="non-scaling-stroke"
+                className="ligne-or"
+                style={{ animationDelay: "0.5s", filter: `drop-shadow(0 0 4px ${PALETTE.ivoire})` }}
+              />
+            )}
+            {vie.length >= 2 && (
+              <path
+                d={smoothPathD(vie)}
+                stroke={PALETTE.or}
+                strokeWidth="2.5"
+                fill="none"
+                vectorEffect="non-scaling-stroke"
+                className="ligne-or"
+                style={{ animationDelay: "1s", filter: `drop-shadow(0 0 4px ${PALETTE.or})` }}
+              />
+            )}
+          </>
+        ) : (
+          <circle
+            cx="0.5"
+            cy="0.5"
+            r="0.28"
+            fill="none"
+            stroke={PALETTE.or}
+            strokeWidth="1.5"
+            opacity="0.5"
+            vectorEffect="non-scaling-stroke"
+            className="astre"
+          />
+        )}
+      </svg>
+      <div className="absolute inset-0 pointer-events-none" style={{ background: `linear-gradient(180deg, transparent 60%, ${PALETTE.nuit}99)` }} />
+    </div>
+  );
+}
+
 export default function LaBonneAventure() {
   const [phase, setPhase] = useState("accueil"); // accueil | analyse | lecture | erreur
   const [photo, setPhoto] = useState(null); // dataURL affichée
+  const [imgRatio, setImgRatio] = useState(RATIO_ARCHE);
   const [lecture, setLecture] = useState(null);
   const [etape, setEtape] = useState(0);
   const [messageErreur, setMessageErreur] = useState("");
   const inputRef = useRef(null);
+
+  const [showPerso, setShowPerso] = useState(false);
+  const [prenom, setPrenom] = useState("");
+  const [age, setAge] = useState("");
+  const [preoccupation, setPreoccupation] = useState("");
 
   // Rotation des messages pendant l'analyse
   useEffect(() => {
@@ -54,7 +135,7 @@ export default function LaBonneAventure() {
           canvas.height = Math.round(img.height * ratio);
           canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
           const dataUrl = canvas.toDataURL("image/jpeg", qualite);
-          resolve({ dataUrl, base64: dataUrl.split(",")[1] });
+          resolve({ dataUrl, base64: dataUrl.split(",")[1], width: canvas.width, height: canvas.height });
         };
         img.onerror = () =>
           reject(
@@ -70,16 +151,18 @@ export default function LaBonneAventure() {
   const lancerLecture = async (file) => {
     try {
       setEtape(0);
+      setLecture(null);
 
       const img = await preparerImage(file);
       setPhoto(img.dataUrl);
+      setImgRatio(img.width / img.height);
       setPhase("analyse");
       const debut = Date.now();
 
       const response = await fetch("/api/lecture", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image_base64: img.base64 }),
+        body: JSON.stringify({ image_base64: img.base64, prenom, age, preoccupation }),
       });
 
       let data = null;
@@ -96,12 +179,12 @@ export default function LaBonneAventure() {
         throw new Error(data.message || `Le serveur a renvoyé une erreur (${response.status}).`);
       }
 
-      // L'analyse dure au minimum 8s : le rituel fait partie de l'expérience
+      // La lecture (et les lignes) arrive dès que prête : elle s'affiche
+      // immédiatement sur la photo pendant le reste du rituel. Le rituel
+      // dure lui au minimum 8s avant de passer à l'écran de lecture complet.
+      setLecture(data.lecture);
       const restant = Math.max(0, 8000 - (Date.now() - debut));
-      setTimeout(() => {
-        setLecture(data.lecture);
-        setPhase("lecture");
-      }, restant);
+      setTimeout(() => setPhase("lecture"), restant);
     } catch (e) {
       console.error(e);
       setMessageErreur(e.message || "Les astres sont silencieux. Réessayez dans un instant.");
@@ -118,7 +201,7 @@ export default function LaBonneAventure() {
 
   return (
     <div className="min-h-screen w-full" style={{ background: PALETTE.nuit, color: PALETTE.ivoire }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Spectral:wght@200;300;400&display=swap'); .display { font-family: 'Cormorant Garamond', serif; } .corps { font-family: 'Spectral', serif; font-weight: 300; } .etiquette { font-family: 'Spectral', serif; font-weight: 400; letter-spacing: 0.35em; text-transform: uppercase; font-size: 0.65rem; color: ${PALETTE.or}; } .arche { border-radius: 999px 999px 12px 12px; } @keyframes tracer { to { stroke-dashoffset: 0; } } .ligne-or { stroke-dasharray: 600; stroke-dashoffset: 600; animation: tracer 4s ease-in-out infinite alternate; } @keyframes apparaitre { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } } .revele { animation: apparaitre 0.9s ease both; } @keyframes pulser { 0%,100% { opacity: 0.35; } 50% { opacity: 1; } } .astre { animation: pulser 3s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .ligne-or, .revele, .astre { animation: none; stroke-dashoffset: 0; opacity: 1; } } .filet { height: 1px; background: linear-gradient(90deg, transparent, ${PALETTE.or}66, transparent); } button:focus-visible { outline: 2px solid ${PALETTE.or}; outline-offset: 3px; }`}</style>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Spectral:wght@200;300;400;500&display=swap'); .display { font-family: 'Cormorant Garamond', serif; } .corps { font-family: 'Spectral', serif; font-weight: 400; } .etiquette { font-family: 'Spectral', serif; font-weight: 500; letter-spacing: 0.35em; text-transform: uppercase; font-size: 0.65rem; color: ${PALETTE.or}; } .arche { border-radius: 999px 999px 12px 12px; } @keyframes tracer { to { stroke-dashoffset: 0; } } .ligne-or { stroke-dasharray: 600; stroke-dashoffset: 600; animation: tracer 2.4s ease-out forwards; } @keyframes apparaitre { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } } .revele { animation: apparaitre 0.9s ease both; } @keyframes pulser { 0%,100% { opacity: 0.3; transform: scale(0.94); } 50% { opacity: 0.9; transform: scale(1.04); } } .astre { animation: pulser 2.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; } @media (prefers-reduced-motion: reduce) { .ligne-or, .revele, .astre { animation: none; stroke-dashoffset: 0; opacity: 1; } } .filet { height: 1px; background: linear-gradient(90deg, transparent, ${PALETTE.or}66, transparent); } .champ { font-family: 'Spectral', serif; background: transparent; border: none; border-bottom: 1px solid ${PALETTE.or}55; color: ${PALETTE.ivoire}; padding: 8px 2px; outline: none; width: 100%; } .champ::placeholder { color: ${PALETTE.brumeClaire}; } .champ:focus { border-bottom-color: ${PALETTE.or}; } button:focus-visible, input:focus-visible { outline: 2px solid ${PALETTE.or}; outline-offset: 3px; }`}</style>
 
       <div className="max-w-md mx-auto px-6 py-10 flex flex-col items-center">
         {/* ——— ACCUEIL ——— */}
@@ -128,29 +211,64 @@ export default function LaBonneAventure() {
             <h1 className="display text-5xl leading-tight mb-3" style={{ fontWeight: 500 }}>
               La Bonne<br />Aventure
             </h1>
-            <p className="corps text-base mb-10" style={{ color: PALETTE.brume }}>
+            <p className="corps text-base mb-10" style={{ color: PALETTE.brumeClaire }}>
               Votre main a quelque chose à vous dire.
             </p>
 
             {/* Arche vide — le portail */}
             <div
-              className="arche w-56 h-72 mb-10 flex items-center justify-center"
+              className="arche w-56 h-72 mb-8 flex items-center justify-center"
               style={{ border: `1px solid ${PALETTE.or}55`, background: PALETTE.encre }}
             >
               <svg width="120" height="160" viewBox="0 0 120 160" fill="none" aria-hidden="true">
-                <path d="M30 140 Q28 90 40 55 Q46 35 52 55 L54 90" stroke={PALETTE.or} strokeWidth="1.2" opacity="0.7" className="ligne-or" />
-                <path d="M54 90 Q52 60 60 40 Q66 25 70 45 L72 88" stroke={PALETTE.or} strokeWidth="1.2" opacity="0.7" className="ligne-or" style={{ animationDelay: "0.6s" }} />
-                <path d="M35 105 Q60 95 88 100" stroke={PALETTE.ivoire} strokeWidth="1" opacity="0.5" className="ligne-or" style={{ animationDelay: "1.2s" }} />
-                <path d="M32 120 Q58 112 90 118" stroke={PALETTE.ivoire} strokeWidth="1" opacity="0.5" className="ligne-or" style={{ animationDelay: "1.8s" }} />
+                <path d="M30 140 Q28 90 40 55 Q46 35 52 55 L54 90" stroke={PALETTE.or} strokeWidth="1.2" opacity="0.7" className="ligne-or" style={{ animation: "tracer 2.4s ease-out infinite alternate" }} />
+                <path d="M54 90 Q52 60 60 40 Q66 25 70 45 L72 88" stroke={PALETTE.or} strokeWidth="1.2" opacity="0.7" className="ligne-or" style={{ animation: "tracer 2.4s ease-out infinite alternate", animationDelay: "0.6s" }} />
+                <path d="M35 105 Q60 95 88 100" stroke={PALETTE.ivoire} strokeWidth="1" opacity="0.5" className="ligne-or" style={{ animation: "tracer 2.4s ease-out infinite alternate", animationDelay: "1.2s" }} />
+                <path d="M32 120 Q58 112 90 118" stroke={PALETTE.ivoire} strokeWidth="1" opacity="0.5" className="ligne-or" style={{ animation: "tracer 2.4s ease-out infinite alternate", animationDelay: "1.8s" }} />
                 <circle cx="95" cy="30" r="2" fill={PALETTE.or} className="astre" />
                 <circle cx="20" cy="45" r="1.5" fill={PALETTE.ivoire} className="astre" style={{ animationDelay: "1.5s" }} />
               </svg>
             </div>
 
+            {!showPerso ? (
+              <button
+                onClick={() => setShowPerso(true)}
+                className="corps text-xs mb-8 underline decoration-dotted underline-offset-4"
+                style={{ color: PALETTE.brumeClaire }}
+              >
+                + Personnaliser ma lecture (optionnel)
+              </button>
+            ) : (
+              <div className="w-full flex flex-col gap-1 mb-8 text-left">
+                <input
+                  value={prenom}
+                  onChange={(e) => setPrenom(e.target.value)}
+                  placeholder="Prénom (optionnel)"
+                  maxLength={40}
+                  className="corps champ"
+                />
+                <input
+                  value={age}
+                  onChange={(e) => setAge(e.target.value.replace(/[^0-9]/g, ""))}
+                  placeholder="Âge (optionnel)"
+                  inputMode="numeric"
+                  maxLength={3}
+                  className="corps champ"
+                />
+                <input
+                  value={preoccupation}
+                  onChange={(e) => setPreoccupation(e.target.value)}
+                  placeholder="Une préoccupation du moment (optionnel)"
+                  maxLength={140}
+                  className="corps champ"
+                />
+              </div>
+            )}
+
             <button
               onClick={() => inputRef.current?.click()}
               className="corps px-10 py-4 text-base transition-transform hover:scale-[1.03]"
-              style={{ background: PALETTE.or, color: PALETTE.nuit, borderRadius: "999px", fontWeight: 400 }}
+              style={{ background: PALETTE.or, color: PALETTE.nuit, borderRadius: "999px", fontWeight: 500 }}
             >
               Photographier ma main
             </button>
@@ -161,7 +279,7 @@ export default function LaBonneAventure() {
               className="hidden"
               onChange={(e) => e.target.files?.[0] && lancerLecture(e.target.files[0])}
             />
-            <p className="corps text-xs mt-6 max-w-xs" style={{ color: PALETTE.brume }}>
+            <p className="corps text-xs mt-6 max-w-xs" style={{ color: PALETTE.brumeClaire }}>
               Paume ouverte, en pleine lumière, doigts légèrement écartés.
             </p>
           </div>
@@ -171,14 +289,14 @@ export default function LaBonneAventure() {
         {phase === "analyse" && (
           <div className="w-full flex flex-col items-center text-center revele">
             <p className="etiquette mb-8">Lecture en cours</p>
-            <div className="arche w-64 h-80 mb-10 overflow-hidden relative" style={{ border: `1px solid ${PALETTE.or}` }}>
-              <img src={photo} alt="Votre main" className="w-full h-full object-cover" style={{ filter: "saturate(0.75) brightness(0.9)" }} />
-              <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 125" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M25 110 Q22 70 35 40" stroke={PALETTE.or} strokeWidth="0.8" fill="none" className="ligne-or" />
-                <path d="M28 80 Q55 70 80 78" stroke={PALETTE.or} strokeWidth="0.8" fill="none" className="ligne-or" style={{ animationDelay: "1s" }} />
-                <path d="M25 95 Q52 86 82 94" stroke={PALETTE.or} strokeWidth="0.8" fill="none" className="ligne-or" style={{ animationDelay: "2s" }} />
-              </svg>
-              <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, transparent 60%, ${PALETTE.nuit}CC)` }} />
+            <div className="mb-10">
+              <PhotoAvecLignes
+                photo={photo}
+                imgRatio={imgRatio}
+                lignes={lecture?.lignes}
+                archClass="w-64 h-80"
+                filtre="saturate(0.85) brightness(0.95)"
+              />
             </div>
             <p className="corps text-lg italic" style={{ color: PALETTE.ivoire }}>
               {ETAPES_ANALYSE[etape]}
@@ -196,13 +314,19 @@ export default function LaBonneAventure() {
               </h2>
             </div>
 
-            <div className="arche w-48 h-60 mx-auto mb-10 overflow-hidden" style={{ border: `1px solid ${PALETTE.or}` }}>
-              <img src={photo} alt="Votre main" className="w-full h-full object-cover" style={{ filter: "saturate(0.75)" }} />
+            <div className="flex justify-center mb-10">
+              <PhotoAvecLignes
+                photo={photo}
+                imgRatio={imgRatio}
+                lignes={lecture?.lignes}
+                archClass="w-48 h-60"
+                filtre="saturate(0.85)"
+              />
             </div>
 
             <div className="mb-10">
               <p className="etiquette mb-3 text-center">Ce que révèle votre main</p>
-              <p className="corps text-base leading-relaxed text-center italic" style={{ color: PALETTE.brume }}>
+              <p className="corps text-base leading-relaxed text-center italic" style={{ color: PALETTE.brumeClaire }}>
                 {lecture.observation}
               </p>
             </div>
@@ -240,7 +364,7 @@ export default function LaBonneAventure() {
               </button>
             </div>
 
-            <p className="corps text-xs text-center mt-10" style={{ color: PALETTE.brume }}>
+            <p className="corps text-xs text-center mt-10" style={{ color: PALETTE.brumeClaire }}>
               La Bonne Aventure est une expérience de divertissement et d'introspection.
             </p>
           </div>
