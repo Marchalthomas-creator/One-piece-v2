@@ -15,9 +15,11 @@ RÈGLES ABSOLUES :
 - Chaque volet : 50 à 70 mots, dense et évocateur.
 - Si un prénom, un âge et/ou une préoccupation du moment sont fournis dans le message : utilise le prénom naturellement une ou deux fois, laisse l'âge nuancer subtilement le ton de "vie"/"destin" (jamais mentionné cliniquement), et orient discrètement "destin" et une des "phrases" vers la préoccupation exprimée — toujours de façon valorisante, jamais anxiogène.
 
-TRACÉ DES LIGNES — en plus de la lecture, repère sur l'image les tracés RÉELS des trois lignes principales (cœur, tête, vie) et renvoie leur trajectoire sous forme de points normalisés :
+TRACÉ DES LIGNES — en plus de la lecture, repère très précisément sur l'image les tracés RÉELS des trois lignes principales (cœur, tête, vie) et renvoie leur trajectoire sous forme de points normalisés :
 - Coordonnées en fractions de l'image, x et y entre 0 (bord haut/gauche) et 1 (bord bas/droit).
-- 4 à 7 points par ligne, dans l'ordre le long du tracé visible.
+- 8 à 14 points par ligne, rapprochés, dans l'ordre le long du tracé visible — assez pour épouser fidèlement chaque courbure et changement de direction du pli réel, jamais une ligne droite ou un arc générique.
+- Place chaque point exactement sur le pli visible (sur le pixel du trait sombre de la ligne), pas au-dessus ni à côté.
+- Repères indicatifs : la ligne de cœur part du bord de la paume sous l'auriculaire et court horizontalement sous les doigts ; la ligne de tête part entre pouce et index et traverse la paume vers le bord opposé ; la ligne de vie encercle le mont du pouce en descendant vers le poignet. Adapte-toi à ce que tu vois réellement sur CETTE main, ces repères ne sont qu'un point de départ.
 - Fais de ton mieux même si le tracé est partiellement visible ; reste dans la zone plausible de la paume.
 
 Réponds UNIQUEMENT avec un objet JSON valide, sans backticks, sans texte autour :
@@ -93,7 +95,7 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 1536,
+        max_tokens: 2048,
         system: SYSTEM_PROMPT,
         messages: [
           {

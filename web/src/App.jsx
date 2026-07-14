@@ -105,7 +105,6 @@ export default function LaBonneAventure() {
   const [messageErreur, setMessageErreur] = useState("");
   const inputRef = useRef(null);
 
-  const [showPerso, setShowPerso] = useState(false);
   const [prenom, setPrenom] = useState("");
   const [age, setAge] = useState("");
   const [preoccupation, setPreoccupation] = useState("");
@@ -230,27 +229,21 @@ export default function LaBonneAventure() {
               </svg>
             </div>
 
-            {!showPerso ? (
-              <button
-                onClick={() => setShowPerso(true)}
-                className="corps text-xs mb-8 underline decoration-dotted underline-offset-4"
-                style={{ color: PALETTE.brumeClaire }}
-              >
-                + Personnaliser ma lecture (optionnel)
-              </button>
-            ) : (
-              <div className="w-full flex flex-col gap-1 mb-8 text-left">
+            <div className="w-full flex flex-col gap-1 mb-8 text-left">
+                <p className="etiquette mb-1" style={{ opacity: 0.8 }}>
+                  Personnaliser ma lecture (optionnel)
+                </p>
                 <input
                   value={prenom}
                   onChange={(e) => setPrenom(e.target.value)}
-                  placeholder="Prénom (optionnel)"
+                  placeholder="Prénom"
                   maxLength={40}
                   className="corps champ"
                 />
                 <input
                   value={age}
                   onChange={(e) => setAge(e.target.value.replace(/[^0-9]/g, ""))}
-                  placeholder="Âge (optionnel)"
+                  placeholder="Âge"
                   inputMode="numeric"
                   maxLength={3}
                   className="corps champ"
@@ -263,7 +256,6 @@ export default function LaBonneAventure() {
                   className="corps champ"
                 />
               </div>
-            )}
 
             <button
               onClick={() => inputRef.current?.click()}
