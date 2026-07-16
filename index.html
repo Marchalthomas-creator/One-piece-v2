@@ -1,55 +1,13 @@
 <!doctype html>
 <html lang="fr">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Pirate Character Customizer</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <header>
-    <h1>🏴‍☠️ Pirate Character Customizer</h1>
-    <p>Prototype fan-made : choisis un personnage, personnalise son visage, ses habits, sa coupe et exporte ton avatar.</p>
-  </header>
-
-  <main>
-    <section class="panel">
-      <h2>Personnage</h2>
-      <select id="characterSelect"></select>
-
-      <h2>Expression</h2>
-      <div id="expressionButtons" class="buttons"></div>
-
-      <h2>Coupe de cheveux</h2>
-      <div id="hairButtons" class="buttons"></div>
-
-      <h2>Habit</h2>
-      <div id="outfitButtons" class="buttons"></div>
-
-      <h2>Couleurs</h2>
-      <label>Cheveux <input id="hairColor" type="color" value="#111111"></label>
-      <label>Habit <input id="outfitColor" type="color" value="#d62828"></label>
-      <label>Peau <input id="skinColor" type="color" value="#f2b27c"></label>
-
-      <div class="actions">
-        <button id="randomize">🎲 Aléatoire</button>
-        <button id="download">⬇️ Export PNG</button>
-      </div>
-    </section>
-
-    <section class="stage">
-      <canvas id="avatarCanvas" width="520" height="620"></canvas>
-      <div class="stats">
-        <h2 id="heroName">Personnage</h2>
-        <p id="heroDesc"></p>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    Ce prototype n’utilise aucune image officielle. Remplace les silhouettes par tes propres assets si tu as les droits.
-  </footer>
-
-  <script src="app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Mon Équipage</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
